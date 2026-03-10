@@ -1,7 +1,9 @@
 import express, { Request, Response, Application } from "express";
+import cors from "cors";
 import dotenv from "dotenv";
 import pool from "./config/database";
 import userRoutes from "./routes/userRoutes";
+import stockRoutes from "./routes/stockRoutes";
 
 dotenv.config();
 
@@ -9,11 +11,18 @@ const app: Application = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
+app.use(
+  cors({
+    origin: "http://localhost:4200",
+    credentials: true,
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use("/api/users", userRoutes);
+app.use("/api/stocks", stockRoutes);
 
 // Health check route
 app.get("/health", async (req: Request, res: Response) => {
@@ -44,6 +53,13 @@ app.get("/", (req: Request, res: Response) => {
       health: "/health",
       test: "/api/test",
       users: "/api/users",
+      stocks: {
+        tickers: "/api/stocks/tickers",
+        ticker: "/api/stocks/tickers/{symbol}",
+        prices: "/api/stocks/tickers/{symbol}/prices",
+        dividends: "/api/stocks/tickers/{symbol}/dividends",
+        splits: "/api/stocks/tickers/{symbol}/splits",
+      },
     },
   });
 });

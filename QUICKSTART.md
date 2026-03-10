@@ -32,6 +32,20 @@ curl http://localhost:3000/api/users
 curl -X POST http://localhost:3000/api/users \
   -H "Content-Type: application/json" \
   -d '{"name": "Albus Dumbledore", "email": "albus@gringots.com"}'
+
+# Obtenir tots els tickers de borsa
+curl http://localhost:3000/api/stocks/tickers
+
+# Obtenir preus d'Apple
+curl http://localhost:3000/api/stocks/tickers/AAPL/prices
+
+# 🆕 Actualitzar dades des de Yahoo Finance (temps real)
+curl -X POST http://localhost:3000/api/stocks/AAPL/update
+
+# Crear un nou ticker
+curl -X POST http://localhost:3000/api/stocks/tickers \
+  -H "Content-Type: application/json" \
+  -d '{"symbol": "NVDA", "name": "NVIDIA Corporation", "sector": "Technology"}'
 ```
 
 **Això és tot!** 🎉 Docker s'encarrega de tot: PostgreSQL, l'aplicació i fins i tot crea les taules amb dades d'exemple.
@@ -87,7 +101,8 @@ Obre el navegador a http://localhost:3000
 
 - Consulta [README.md](README.md) per més detalls
 - Llegeix [README.DOCKER.md](README.DOCKER.md) per a la guia completa de Docker
-- Veure [API_TESTS.md](API_TESTS.md) per exemples d'ús de l'API
+- Veure [API_TESTS.md](API_TESTS.md) per exemples d'ús de l'API d'usuaris
+- Veure [API_STOCKS.md](API_STOCKS.md) per exemples d'ús de l'API de cotitzacions de borsa
 
 ## 🛑 Aturar el projecte
 

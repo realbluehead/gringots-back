@@ -4,15 +4,32 @@ Backend API desenvolupat amb Node.js, TypeScript, Express i PostgreSQL.
 
 ## � Documentació
 
-- **[Quickstart](QUICKSTART.md)** - Comença en 2 minuts ⚡- **[Guia Docker](README.DOCKER.md)** - Instruccions detallades per utilitzar Docker
-- **[Test API](API_TESTS.md)** - Exemples de crides a l'API amb curl
+- **[Quickstart](QUICKSTART.md)** - Comença en 2 minuts ⚡
+- **[Guia Docker](README.DOCKER.md)** - Instruccions detallades per utilitzar Docker
+- **[Test API Usuaris](API_TESTS.md)** - Exemples de crides a l'API d'usuaris amb curl
+- **[API Cotitzacions](API_STOCKS.md)** - Documentació completa de l'API de borsa (Yahoo Finance)
 
-## �🚀 Tecnologies
+## 📈 Funcionalitats
+
+- ✅ **API RESTful** amb Express i TypeScript
+- ✅ **Base de dades PostgreSQL** amb models optimitzats
+- ✅ **Gestió d'usuaris** (CRUD complet)
+- 🆕 **API de cotitzacions de borsa** basada en Yahoo Finance:
+  - Gestió de tickers/symbols (AAPL, MSFT, etc.)
+  - Preus històrics (OHLCV - Open, High, Low, Close, Volume)
+  - Historial de dividends
+  - Historial de stock splits
+  - 🔥 **Actualització en temps real** des de Yahoo Finance API
+- ✅ **Docker & Docker Compose** per fàcil desplegament
+- ✅ **Hot reload** en mode desenvolupament
+
+## 🚀 Tecnologies
 
 - **Node.js** - Runtime de JavaScript
 - **TypeScript** - Superset tipat de JavaScript
 - **Express** - Framework web per Node.js
 - **PostgreSQL** - Base de dades relacional
+- **yahoo-finance2** - Client per a Yahoo Finance API
 - **ts-node-dev** - Hot reload per desenvolupament
 
 ## 📋 Prerequisits
