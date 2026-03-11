@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import pool from "./config/database";
 import userRoutes from "./routes/userRoutes";
 import stockRoutes from "./routes/stockRoutes";
+import cryptoRoutes from "./routes/cryptoRoutes";
 
 dotenv.config();
 
@@ -23,6 +24,7 @@ app.use(express.urlencoded({ extended: true }));
 // Routes
 app.use("/api/users", userRoutes);
 app.use("/api/stocks", stockRoutes);
+app.use("/api/crypto", cryptoRoutes);
 
 // Health check route
 app.get("/health", async (req: Request, res: Response) => {
@@ -59,6 +61,9 @@ app.get("/", (req: Request, res: Response) => {
         prices: "/api/stocks/tickers/{symbol}/prices",
         dividends: "/api/stocks/tickers/{symbol}/dividends",
         splits: "/api/stocks/tickers/{symbol}/splits",
+      },
+      crypto: {
+        assets: "/api/crypto/get?address={cardano_address}",
       },
     },
   });
