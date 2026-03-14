@@ -518,7 +518,9 @@ export const updateStockData = async (req: Request, res: Response) => {
 // Obtenir els últims preus per a múltiples tickers
 export const getPrices = async (req: Request, res: Response) => {
   try {
+    console.log("🔍 getPrices cridat");
     const { symbols } = req.body;
+    console.log("📋 Símols rebuts:", symbols);
 
     if (!symbols || !Array.isArray(symbols) || symbols.length === 0) {
       return res.status(400).json({
@@ -527,6 +529,9 @@ export const getPrices = async (req: Request, res: Response) => {
     }
 
     const results = [];
+
+    const today = new Date().toISOString().split("T")[0];
+    console.log("📅 Data d'avui:", today);
 
     for (const symbol of symbols) {
       try {
@@ -547,8 +552,23 @@ export const getPrices = async (req: Request, res: Response) => {
         let tickerId: number;
         let latestPrice: any;
 
-        // Si no existeix el ticker o no té preus, consultar Yahoo Finance
-        if (tickerResult.rows.length === 0 || !tickerResult.rows[0].date) {
+        // Comprovar si no té dades o si les dades no són d'avui
+        const hasNoData =
+          tickerResult.rows.length === 0 || !tickerResult.rows[0].date;
+
+        let isOutdated = false;
+        if (tickerResult.rows.length > 0 && tickerResult.rows[0].date) {
+          const dbDate = new Date(tickerResult.rows[0].date)
+            .toISOString()
+            .split("T")[0];
+          isOutdated = dbDate !== today;
+          console.log(
+            `${upperSymbol}: DB date=${dbDate}, today=${today}, outdated=${isOutdated}`,
+          );
+        }
+
+        // Si no existeix el ticker, no té preus, o els preus no són d'avui, consultar Yahoo Finance
+        if (hasNoData || isOutdated) {
           console.log(`📡 Consultant Yahoo Finance per ${upperSymbol}...`);
 
           const quote = await yahooFinance.quote(upperSymbol);
@@ -590,7 +610,6 @@ export const getPrices = async (req: Request, res: Response) => {
             quote.regularMarketDayHigh &&
             quote.regularMarketDayLow
           ) {
-            const today = new Date().toISOString().split("T")[0];
             const open =
               quote.regularMarketOpen ||
               quote.regularMarketPreviousClose ||
