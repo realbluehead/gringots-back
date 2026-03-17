@@ -5,6 +5,54 @@ import YahooFinanceClass from "yahoo-finance2";
 
 const yahooFinance = new YahooFinanceClass();
 
+// Caché per al tipus de canvi USD/EUR
+let usdToEurRate: number | null = null;
+let lastRateFetch: number = 0;
+const CACHE_DURATION = 1000 * 60 * 60; // 1 hora
+
+// Funció helper per obtenir el tipus de canvi USD/EUR
+async function getUsdToEurRate(): Promise<number> {
+  const now = Date.now();
+
+  // Retornar de caché si encara és vàlid
+  if (usdToEurRate && now - lastRateFetch < CACHE_DURATION) {
+    return usdToEurRate;
+  }
+
+  try {
+    // Obtenir tipus de canvi d'EUR/USD de Yahoo Finance
+    const quote = await yahooFinance.quote("EURUSD=X");
+    if (quote && quote.regularMarketPrice) {
+      usdToEurRate = 1 / quote.regularMarketPrice; // USD a EUR
+      lastRateFetch = now;
+      console.log(
+        `💱 Tipus de canvi actualitzat: 1 USD = ${usdToEurRate.toFixed(4)} EUR`,
+      );
+      return usdToEurRate;
+    }
+  } catch (error) {
+    console.error("Error obtenint tipus de canvi:", error);
+  }
+
+  // Fallback: tipus de canvi aproximat si falla
+  return 0.92;
+}
+
+// Funció helper per convertir preus de USD a EUR si cal
+async function convertToEurIfNeeded(
+  price: number,
+  currency: string,
+): Promise<{ price: number; currency: string }> {
+  if (currency === "USD") {
+    const rate = await getUsdToEurRate();
+    return {
+      price: price * rate,
+      currency: "EUR",
+    };
+  }
+  return { price, currency };
+}
+
 // ========== TICKERS ==========
 
 // Obtenir tots els tickers
@@ -381,6 +429,12 @@ export const updateStockData = async (req: Request, res: Response) => {
 
     let tickerId: number;
 
+    // Convertir currency a EUR si és USD
+    let finalCurrency = quote.currency || "USD";
+    if (finalCurrency === "USD") {
+      finalCurrency = "EUR";
+    }
+
     if (tickerResult.rows.length === 0) {
       // Crear nou ticker
       console.log(`➕ Creant nou ticker: ${upperSymbol}`);
@@ -394,7 +448,7 @@ export const updateStockData = async (req: Request, res: Response) => {
           quote.longName || quote.shortName || upperSymbol,
           quote.sector || null,
           quote.industry || null,
-          quote.currency || "USD",
+          finalCurrency,
           quote.exchange || null,
           quote.country || null,
           quote.marketCap || null,
@@ -411,7 +465,7 @@ export const updateStockData = async (req: Request, res: Response) => {
          SET name = COALESCE($1, name),
              sector = COALESCE($2, sector),
              industry = COALESCE($3, industry),
-             currency = COALESCE($4, currency),
+             currency = $4,
              exchange = COALESCE($5, exchange),
              country = COALESCE($6, country),
              market_cap = COALESCE($7, market_cap),
@@ -421,7 +475,7 @@ export const updateStockData = async (req: Request, res: Response) => {
           quote.longName || quote.shortName,
           quote.sector,
           quote.industry,
-          quote.currency,
+          finalCurrency,
           quote.exchange,
           quote.country,
           quote.marketCap,
@@ -438,14 +492,26 @@ export const updateStockData = async (req: Request, res: Response) => {
       quote.regularMarketDayHigh &&
       quote.regularMarketDayLow
     ) {
-      const open =
+      let open =
         quote.regularMarketOpen ||
         quote.regularMarketPreviousClose ||
         quote.regularMarketPrice;
-      const high = quote.regularMarketDayHigh;
-      const low = quote.regularMarketDayLow;
-      const close = quote.regularMarketPrice;
+      let high = quote.regularMarketDayHigh;
+      let low = quote.regularMarketDayLow;
+      let close = quote.regularMarketPrice;
       const volume = quote.regularMarketVolume || 0;
+
+      // Convertir a EUR si és USD
+      if ((quote.currency || "USD") === "USD") {
+        const rate = await getUsdToEurRate();
+        open = open * rate;
+        high = high * rate;
+        low = low * rate;
+        close = close * rate;
+        console.log(
+          `💱 Convertit ${upperSymbol} de USD a EUR (rate: ${rate.toFixed(4)})`,
+        );
+      }
 
       // Intentar inserir o actualitzar el preu d'avui
       const priceResult = await pool.query(
@@ -464,7 +530,7 @@ export const updateStockData = async (req: Request, res: Response) => {
       );
 
       console.log(
-        `💰 Preu actualitzat: ${upperSymbol} - Close: ${close} ${quote.currency}`,
+        `💰 Preu actualitzat: ${upperSymbol} - Close: ${close.toFixed(2)} ${finalCurrency}`,
       );
 
       res.json({
@@ -474,13 +540,13 @@ export const updateStockData = async (req: Request, res: Response) => {
           id: tickerId,
           symbol: upperSymbol,
           name: quote.longName || quote.shortName,
-          currency: quote.currency,
+          currency: finalCurrency,
         },
         price: priceResult.rows[0],
         quote: {
-          marketPrice: quote.regularMarketPrice,
-          dayHigh: quote.regularMarketDayHigh,
-          dayLow: quote.regularMarketDayLow,
+          marketPrice: close,
+          dayHigh: high,
+          dayLow: low,
           volume: quote.regularMarketVolume,
           marketCap: quote.marketCap,
         },
@@ -582,6 +648,12 @@ export const getPrices = async (req: Request, res: Response) => {
             continue;
           }
 
+          // Convertir currency a EUR si és USD
+          let finalCurrency = quote.currency || "USD";
+          if (finalCurrency === "USD") {
+            finalCurrency = "EUR";
+          }
+
           // Crear o obtenir ticker
           if (tickerResult.rows.length === 0) {
             const insertResult = await pool.query(
@@ -593,7 +665,7 @@ export const getPrices = async (req: Request, res: Response) => {
                 quote.longName || quote.shortName || upperSymbol,
                 quote.sector || null,
                 quote.industry || null,
-                quote.currency || "USD",
+                finalCurrency,
                 quote.exchange || null,
                 quote.country || null,
                 quote.marketCap || null,
@@ -602,6 +674,13 @@ export const getPrices = async (req: Request, res: Response) => {
             tickerId = insertResult.rows[0].id;
           } else {
             tickerId = tickerResult.rows[0].id;
+            // Actualitzar currency del ticker si cal
+            if (finalCurrency === "EUR") {
+              await pool.query(
+                "UPDATE tickers SET currency = $1 WHERE id = $2",
+                [finalCurrency, tickerId],
+              );
+            }
           }
 
           // Guardar preu si existeix
@@ -610,14 +689,26 @@ export const getPrices = async (req: Request, res: Response) => {
             quote.regularMarketDayHigh &&
             quote.regularMarketDayLow
           ) {
-            const open =
+            let open =
               quote.regularMarketOpen ||
               quote.regularMarketPreviousClose ||
               quote.regularMarketPrice;
-            const high = quote.regularMarketDayHigh;
-            const low = quote.regularMarketDayLow;
-            const close = quote.regularMarketPrice;
+            let high = quote.regularMarketDayHigh;
+            let low = quote.regularMarketDayLow;
+            let close = quote.regularMarketPrice;
             const volume = quote.regularMarketVolume || 0;
+
+            // Convertir a EUR si és USD
+            if ((quote.currency || "USD") === "USD") {
+              const rate = await getUsdToEurRate();
+              open = open * rate;
+              high = high * rate;
+              low = low * rate;
+              close = close * rate;
+              console.log(
+                `💱 Convertit ${upperSymbol} de USD a EUR (rate: ${rate.toFixed(4)})`,
+              );
+            }
 
             const priceResult = await pool.query(
               `INSERT INTO stock_prices (ticker_id, date, open, high, low, close, adj_close, volume)
@@ -639,7 +730,7 @@ export const getPrices = async (req: Request, res: Response) => {
             results.push({
               symbol: upperSymbol,
               name: quote.longName || quote.shortName || upperSymbol,
-              currency: quote.currency || "USD",
+              currency: finalCurrency,
               date: today,
               price: close,
               open: open,
